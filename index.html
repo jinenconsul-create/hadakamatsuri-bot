@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>国府宮はだか祭 問い合わせチャットbot</title>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --card: #ffffff;
+      --primary: #8b1e1e;
+      --primary-dark: #661313;
+      --text: #1f2328;
+      --muted: #57606a;
+      --bubble-bot: #eef1f4;
+      --border: #d8dee4;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 16px;
+    }
+    .app {
+      width: 100%;
+      max-width: 540px;
+      background: var(--card);
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: calc(100vh - 32px);
+      min-height: 560px;
+    }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 16px 18px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 17px;
+      letter-spacing: 0.03em;
+    }
+    header p {
+      margin: 4px 0 0;
+      font-size: 12px;
+      opacity: 0.9;
+    }
+    .notice {
+      background: #fff8e6;
+      border-bottom: 1px solid #f0d58c;
+      color: #6b4e00;
+      font-size: 12px;
+      padding: 8px 14px;
+      font-weight: 600;
+    }
+    .chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .msg {
+      max-width: 86%;
+      padding: 11px 14px;
+      border-radius: 14px;
+      font-size: 14px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg.bot {
+      align-self: flex-start;
+      background: var(--bubble-bot);
+      border-bottom-left-radius: 4px;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: var(--primary);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg a {
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      background: #fafbfc;
+    }
+    .chip {
+      border: 1px solid var(--primary);
+      background: #fff;
+      color: var(--primary);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .chip:hover {
+      background: var(--primary);
+      color: #fff;
+    }
+    .input-bar {
+      display: flex;
+      gap: 8px;
+      padding: 12px;
+      border-top: 1px solid var(--border);
+      background: #fff;
+    }
+    .input-bar input {
+      flex: 1;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+    }
+    .input-bar button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 0 16px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .input-bar button:hover { background: var(--primary-dark); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>国府宮はだか祭 案内チャットbot</h1>
+      <p>2027年2月19日（金）｜参加前のよくある質問・申込案内</p>
+    </header>
+    <div class="notice">
+      申込締切：2027年1月12日（火） ※はだか男は定員30名
+    </div>
+    <div id="chat" class="chat"></div>
+    <div id="chips" class="chips"></div>
+    <form id="form" class="input-bar">
+      <input id="input" type="text" placeholder="例：プランAの料金、スケジュール、厄年、連絡先" autocomplete="off" />
+      <button type="submit">送信</button>
+    </form>
+  </div>
+
+  <script>
+    const CONFIG = {
+      formUrl: "https://forms.gle/qExFqV2V5jSnj6wU9",
+      deadline: "2027年1月12日（火）",
+      ocName: "国府宮はだか祭 for YEG",
+      ocUrl: "https://line.me/ti/g2/SxKDxdM7Gpt5pAKzbubPOmfLU9CfakuP-7MOjg?utm_source=invitation&utm_medium=link_copy&utm_campaign=default",
+      admin: "愛知県連 稲沢YEG 松岡武弘（R8愛知県連会長）",
+      tel: "080-6957-0142",
+      lineId: "ts.network（ユーザ名：Tまつおか）"
+    };
+
+    const FAQ = [
+      {
+        label: "プランA（はだか男）",
+        keywords: ["プランa", "はだか", "揉み合い", "参加費", "定員", "漢気", "手ブラ"],
+        answer:
+`【プランA：儺追神事（はだかの揉み合い）参戦プラン】
+・参加費：17,000円（定員30名）
+・持ち物：漢気（手ブラでOK！）
+・申込締切：${CONFIG.deadline}
+・スケジュールは「日程・流れ」をご確認ください。
+・申込フォーム：${CONFIG.formUrl}`
+      },
+      {
+        label: "プランB（1日見学）",
+        keywords: ["プランb", "見学", "裸にならない", "弁当", "5200", "5,200"],
+        answer:
+`【プランB：はだか祭1日見学プラン】
+・料金：5,200円（はだか男と一緒に食べるはだか祭弁当代）
+・持ち物：興味本位
+・申込締切：${CONFIG.deadline}
+・※裸にはならず、儺追神事に参戦する人に同行して見学します。
+・申込フォーム：${CONFIG.formUrl}`
+      },
+      {
+        label: "プランC（神男参拝）",
+        keywords: ["プランc", "参拝", "御祈祷", "1000", "1,000", "早朝"],
+        answer:
+`【プランC：尾張大國霊神社・神男参拝プラン】
+・参加費：神社御祈祷料 1,000円
+・持ち物：なし
+・時間：早朝〜11時頃まで
+・申込締切：${CONFIG.deadline}
+・揉み合い前に神男に触れて厄落としができます。現地にて松岡がアテンドします。
+・申込フォーム：${CONFIG.formUrl}`
+      },
+      {
+        label: "日程・流れ",
+        keywords: ["日程", "スケジュール", "時間", "和陽館", "集合", "打ち上げ", "入浴"],
+        answer:
+`【2027年2月19日（金）当日の流れ（プランA・B）】
+・10:00 和陽館（はだかの宿）集合
+・11:30 昼食（まつり弁当）
+・12:30 潔斎（入浴）・サラシ巻き
+・13:00 出陣（笹の奉納）
+・15:00〜17:00頃 神男登場！はだか祭本番
+・揉み合い終了次第 帰宿（和陽館）入浴
+・18:00頃 打ち上げへGO！`
+      },
+      {
+        label: "厄年一覧",
+        keywords: ["厄年", "前厄", "本厄", "後厄", "女性", "男性", "年齢"],
+        answer:
+`【2027年（令和9年）厄年一覧】
+※チラシ上部に「前厄・本厄・後厄参加必須！」の記載があります。
+・女性：
+  前厄 18歳(2009) / 32歳(1996) / 36歳(1992) / 60歳(1968)
+  本厄 19歳(2010) / 33歳(1995) / 37歳(1991) / 61歳(1967)
+  後厄 20歳(2008) / 34歳 / 38歳 / 62歳
+・男性：
+  本厄 24歳 / 41歳 / 60歳(1968) / 61歳(1967)
+  後厄 25歳 / 26歳 / 42歳 / 43歳 / 62歳
+※一部生年・年齢はチラシの印字欠けがあるため、該当者は個別にご確認ください。`
+      },
+      {
+        label: "申込・オープンチャット",
+        keywords: ["申込", "申し込み", "フォーム", "締切", "オープンチャット", "連絡", "電話", "line"],
+        answer:
+`【申し込み・連絡先】
+・申込締切：${CONFIG.deadline}
+・申込フォーム：${CONFIG.formUrl}
+・オープンチャット「${CONFIG.ocName}」：
+  ${CONFIG.ocUrl}
+・管理人：${CONFIG.admin}
+・TEL：${CONFIG.tel}
+・LINE ID：${CONFIG.lineId}
+※参加意思・申込後はオープンチャットでの連絡がスムーズです。`
+      }
+    ];
+
+    const chatEl = document.getElementById("chat");
+    const chipsEl = document.getElementById("chips");
+    const formEl = document.getElementById("form");
+    const inputEl = document.getElementById("input");
+
+    function linkify(text) {
+      return text.replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+    }
+
+    function addMsg(text, sender) {
+      const div = document.createElement("div");
+      div.className = `msg ${sender}`;
+      div.innerHTML = sender === "bot" ? linkify(text) : text.replace(/</g, "&lt;");
+      chatEl.appendChild(div);
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    function findAnswer(query) {
+      const q = query.toLowerCase().replace(/\s+/g, "");
+      let best = null;
+      let bestScore = 0;
+      for (const item of FAQ) {
+        const score = item.keywords.reduce((acc, k) => acc + (q.includes(k.toLowerCase()) ? 1 : 0), 0);
+        if (score > bestScore) {
+          bestScore = score;
+          best = item;
+        }
+      }
+      if (best) return best.answer;
+      return (
+`該当する項目が見つかりませんでした。下のボタンから選ぶか、管理者へ直接お問い合わせください。
+・申込締切：${CONFIG.deadline}
+・申込フォーム：${CONFIG.formUrl}
+・オープンチャット「${CONFIG.ocName}」：
+  ${CONFIG.ocUrl}
+・管理人：${CONFIG.admin}（TEL：${CONFIG.tel} / LINE：${CONFIG.lineId}）`
+      );
+    }
+
+    function handleQuery(text, labelOverride) {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      addMsg(labelOverride || trimmed, "user");
+      const reply = findAnswer(trimmed);
+      setTimeout(() => addMsg(reply, "bot"), 150);
+    }
+
+    FAQ.forEach(item => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "chip";
+      btn.textContent = item.label;
+      btn.addEventListener("click", () => handleQuery(item.label, item.label));
+      chipsEl.appendChild(btn);
+    });
+
+    formEl.addEventListener("submit", (e) => {
+      e.preventDefault();
+      handleQuery(inputEl.value);
+      inputEl.value = "";
+    });
+
+    addMsg(
+      `こんにちは！国府宮はだか祭（2027年2月19日）の案内チャットbotです。\n気になる項目をタップするか、キーワードを入力してください。\n\n申込締切：${CONFIG.deadline}\n申込フォーム：${CONFIG.formUrl}\nオープンチャット「${CONFIG.ocName}」：\n${CONFIG.ocUrl}`,
+      "bot"
+    );
+  </script>
+</body>
+</html>
