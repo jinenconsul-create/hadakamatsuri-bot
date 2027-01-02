@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>管理者チャット画面｜国府宮はだか祭</title>
+  <style>
+    body { font-family: sans-serif; margin: 0; display: flex; height: 100vh; }
+    #login { margin: auto; text-align: center; }
+    #app { display: none; width: 100%; height: 100%; }
+    .sidebar { width: 280px; border-right: 1px solid #ddd; overflow-y: auto; }
+    .thread-item { padding: 12px; border-bottom: 1px solid #eee; cursor: pointer; }
+    .thread-item.active { background: #f5eaea; }
+    .main { flex: 1; display: flex; flex-direction: column; }
+    .msgs { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .msg { max-width: 75%; padding: 10px 12px; border-radius: 10px; white-space: pre-wrap; }
+    .visitor { background: #eef1f4; align-self: flex-start; }
+    .admin { background: #8b1e1e; color: #fff; align-self: flex-end; }
+    .bar { display: flex; gap: 8px; padding: 10px; border-top: 1px solid #ddd; }
+    .bar input { flex: 1; padding: 10px; }
+  </style>
+</head>
+<body>
+  <div id="login">
+    <h2>管理者ログイン</h2>
+    <button id="loginBtn">Googleでログイン</button>
+  </div>
+  <div id="app">
+    <div class="sidebar" id="threads"></div>
+    <div class="main">
+      <div class="msgs" id="msgs"></div>
+      <form class="bar" id="replyForm">
+        <input id="replyInput" placeholder="返信を入力..." required />
+        <button type="submit">送信</button>
+      </form>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, collection, query, orderBy, onSnapshot, addDoc, updateDoc, doc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+    const ADMIN_EMAIL = "YOUR_ADMIN_EMAIL@gmail.com";
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let currentThreadId = null;
+    let unsubMsgs = null;
+
+    document.getElementById("loginBtn").onclick = () => signInWithPopup(auth, new GoogleAuthProvider());
+
+    onAuthStateChanged(auth, (user) => {
+      if (user && user.email === ADMIN_EMAIL) {
+        document.getElementById("login").style.display = "none";
+        document.getElementById("app").style.display = "flex";
+        watchThreads();
+      } else if (user) {
+        alert("管理者権限がありません。");
+      }
+    });
+
+    function watchThreads() {
+      const q = query(collection(db, "threads"), orderBy("updatedAt", "desc"));
+      onSnapshot(q, (snap) => {
+        const el = document.getElementById("threads");
+        el.innerHTML = "";
+        snap.forEach((d) => {
+          const data = d.data();
+          const div = document.createElement("div");
+          div.className = "thread-item" + (d.id === currentThreadId ? " active" : "");
+          div.innerHTML = `<strong>${data.visitorName || "匿名"}</strong><br><small>${data.lastMessage || ""}</small>`;
+          div.onclick = () => selectThread(d.id);
+          el.appendChild(div);
+        });
+      });
+    }
+
+    function selectThread(threadId) {
+      currentThreadId = threadId;
+      if (unsubMsgs) unsubMsgs();
+      const q = query(collection(db, "threads", threadId, "messages"), orderBy("createdAt", "asc"));
+      unsubMsgs = onSnapshot(q, (snap) => {
+        const msgsEl = document.getElementById("msgs");
+        msgsEl.innerHTML = "";
+        snap.forEach((m) => {
+          const data = m.data();
+          const div = document.createElement("div");
+          div.className = "msg " + data.sender;
+          div.textContent = data.text;
+          msgsEl.appendChild(div);
+        });
+        msgsEl.scrollTop = msgsEl.scrollHeight;
+      });
+    }
+
+    document.getElementById("replyForm").onsubmit = async (e) => {
+      e.preventDefault();
+      if (!currentThreadId) return;
+      const input = document.getElementById("replyInput");
+      const text = input.value.trim();
+      if (!text) return;
+      await addDoc(collection(db, "threads", currentThreadId, "messages"), {
+        sender: "admin",
+        text,
+        createdAt: serverTimestamp()
+      });
+      await updateDoc(doc(db, "threads", currentThreadId), {
+        lastMessage: text,
+        updatedAt: serverTimestamp()
+      });
+      input.value = "";
+    };
+  </script>
+</body>
+</html>
